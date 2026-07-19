@@ -17,6 +17,11 @@ public class MascotInput : MonoBehaviour
 
     void Update()
 {
+    if (mascotCollider == null || Camera.main == null)
+    {
+    return;
+    }
+    
     if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
     {
         // マウス位置の座標（Z軸にはカメラの最短距離を代入）
@@ -33,7 +38,7 @@ public class MascotInput : MonoBehaviour
             Debug.Log("なでられた！");
             if(controller != null)
             {
-                controller.curenntState = MascotController.MascotState.Idle;
+                controller.ReactToTouch();
             }
         }
 
