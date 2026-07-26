@@ -71,28 +71,9 @@ public class GuestVisitManager : MonoBehaviour
 
             UpdateScreenEdges();
 
-            float spawnX;
+            UpdateScreenEdges();
 
-            if (Random.Range(0, 2) == 0)
-            {
-                spawnX =
-                    leftEdgeX
-                    - guestHalfWidth
-                    - outsideOffset;
-            }
-            else
-            {
-                spawnX =
-                    rightEdgeX
-                    + guestHalfWidth
-                    + outsideOffset;
-            }
-
-            Vector3 spawnPosition = guestMascot.transform.position;
-            spawnPosition.x = spawnX;
-            guestMascot.transform.position = spawnPosition;
-
-            guestMascot.SetActive(true);
+            SpawnGuest();
 
             MascotController guestController =
                 guestMascot.GetComponent<MascotController>();
@@ -218,5 +199,31 @@ public class GuestVisitManager : MonoBehaviour
             "画面端 左: " + leftEdgeX
             + " / 右: " + rightEdgeX
         );
+    }
+
+    void SpawnGuest()
+    {
+        float spawnX;
+
+        if (Random.Range(0, 2) == 0)
+        {
+            spawnX =
+                leftEdgeX
+                - guestHalfWidth
+                - outsideOffset;
+        }
+        else
+        {
+            spawnX =
+                rightEdgeX
+                + guestHalfWidth
+                + outsideOffset;
+        }
+
+        Vector3 spawnPosition = guestMascot.transform.position;
+        spawnPosition.x = spawnX;
+        guestMascot.transform.position = spawnPosition;
+
+        guestMascot.SetActive(true);
     }
 }
