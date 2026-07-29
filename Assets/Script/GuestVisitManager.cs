@@ -3,16 +3,23 @@ using System.Collections;
 
 public class GuestVisitManager : MonoBehaviour
 {
-    [SerializeField] private GameObject guestMascot; // ゲスト
-    [SerializeField] private float stayDuration = 8f; // 滞在時間（秒）
+    [Header("Mascot Settings")]
+    [SerializeField] private GameObject guestMascot;
+    [SerializeField] private GameObject mainMascot;
+
+    [Header("Visit Settings")]
+    [SerializeField] private float stayDuration = 8f;
+    [SerializeField] private float minTimeUntilVisit = 10f;
+    [SerializeField] private float maxTimeUntilVisit = 30f;
+    [SerializeField] private float bottomSpawnY = -3f;
+    [SerializeField] private float topSpawnY = 3f;
+
+    [Header("Screen Settings")]
     [SerializeField] private float outsideOffset = 1f;
 
     private Camera mainCamera;
     private float leftEdgeX;
     private float rightEdgeX;
-    [SerializeField] private float minTimeUntilVisit = 10f;
-    [SerializeField] private float maxTimeUntilVisit = 30f;
-    [SerializeField] private GameObject mainMascot;
     private float guestHalfWidth;
 
     void Start()
@@ -28,22 +35,18 @@ public class GuestVisitManager : MonoBehaviour
 
         if (guestMascot == null || mainMascot == null)
         {
-            // エラーを表示する
             Debug.LogError(
                 "GuestMascotまたはMainMascotが設定されていません"
             );
 
-            // このスクリプトを止める
             enabled = false;
-
-            // Startの処理をここで終える
             return;
         }
 
         UpdateScreenEdges();
 
         SpriteRenderer guestRenderer =
-    guestMascot.GetComponent<SpriteRenderer>();
+            guestMascot.GetComponent<SpriteRenderer>();
 
         if (guestRenderer != null)
         {
@@ -52,12 +55,14 @@ public class GuestVisitManager : MonoBehaviour
         else
         {
             guestHalfWidth = 0.5f;
+
             Debug.LogWarning(
                 "GuestMascotのSpriteRendererが見つかりません"
             );
         }
 
         guestMascot.SetActive(false);
+
         StartCoroutine(VisitRoutine());
     }
 
@@ -65,14 +70,15 @@ public class GuestVisitManager : MonoBehaviour
     {
         while (true)
         {
-            float waitTime = Random.Range(minTimeUntilVisit, maxTimeUntilVisit);
+            float waitTime =
+                Random.Range(
+                    minTimeUntilVisit,
+                    maxTimeUntilVisit
+                );
 
             yield return new WaitForSeconds(waitTime);
 
             UpdateScreenEdges();
-
-            UpdateScreenEdges();
-
             SpawnGuest();
 
             MascotController guestController =
@@ -81,119 +87,49 @@ public class GuestVisitManager : MonoBehaviour
             MascotController mainController =
                 mainMascot.GetComponent<MascotController>();
 
-            if (
-                guestController != null
-                && mainController != null
-            )
+            bool approachStarted =
+                StartApproach(
+                    guestController,
+                    mainController
+                );
+
+            if (!approachStarted)
             {
-                guestController.StartApproaching(mainMascot.transform);
-                mainController.StartApproaching(guestMascot.transform);
-            }
-            else
-            {
-                Debug.LogWarning("MascotControllerが見つかりません");
                 guestMascot.SetActive(false);
                 continue;
             }
 
             Debug.Log("ゲストが訪問しました！");
 
-            yield return new WaitUntil(
-    () =>
-        guestController.currentState
-            == MascotController.MascotState.InteractWithFriend
-        &&
-        mainController.currentState
-            == MascotController.MascotState.InteractWithFriend
-);
-
-            MascotController.FriendInteraction selectedInteraction =
-                (MascotController.FriendInteraction)Random.Range(
-                    0,
-                    System.Enum.GetValues(
-                        typeof(MascotController.FriendInteraction)
-                    ).Length
-                );
-
-            guestController.StartFriendInteraction(
-    selectedInteraction,
-    mainController
-);
-
-            mainController.StartFriendInteraction(
-                selectedInteraction,
-                guestController
+            yield return StartCoroutine(
+                StartInteraction(
+                    guestController,
+                    mainController
+                )
             );
 
-            Debug.Log(
-                "交流を開始しました！ 種類: "
-                + selectedInteraction
+            yield return StartCoroutine(
+                ReturnGuestHome(
+                    guestController,
+                    mainController
+                )
             );
-
-            yield return new WaitForSeconds(stayDuration);
-
-            mainController.EndFriendInteraction();
-            guestController.EndFriendInteraction();
-
-            UpdateScreenEdges();
-
-            Vector2 exitDirection;
-            float exitTargetX;
-
-            if (
-    guestMascot.transform.position.x
-    < mainCamera.transform.position.x
-)
-            {
-                exitDirection = Vector2.left;
-
-                exitTargetX =
-                    leftEdgeX
-                    - guestHalfWidth
-                    - outsideOffset;
-            }
-            else
-            {
-                exitDirection = Vector2.right;
-
-                exitTargetX =
-                    rightEdgeX
-                    + guestHalfWidth
-                    + outsideOffset;
-            }
-
-            guestController.StartReturningHome(exitDirection);
-
-            if (exitDirection == Vector2.left)
-            {
-                yield return new WaitUntil(
-                    () => guestMascot.transform.position.x <= exitTargetX
-                );
-            }
-            else
-            {
-                yield return new WaitUntil(
-                    () => guestMascot.transform.position.x >= exitTargetX
-                );
-            }
-
-            guestMascot.SetActive(false);
-
-            Debug.Log("ゲストが帰りました！");
         }
-
     }
 
     void UpdateScreenEdges()
     {
         float halfWidth =
-            mainCamera.orthographicSize * mainCamera.aspect;
+            mainCamera.orthographicSize
+            * mainCamera.aspect;
 
         leftEdgeX =
-            mainCamera.transform.position.x - halfWidth;
+            mainCamera.transform.position.x
+            - halfWidth;
 
         rightEdgeX =
-            mainCamera.transform.position.x + halfWidth;
+            mainCamera.transform.position.x
+            + halfWidth;
 
         Debug.Log(
             "画面端 左: " + leftEdgeX
@@ -220,10 +156,150 @@ public class GuestVisitManager : MonoBehaviour
                 + outsideOffset;
         }
 
-        Vector3 spawnPosition = guestMascot.transform.position;
+        Vector3 spawnPosition =
+            guestMascot.transform.position;
+
         spawnPosition.x = spawnX;
-        guestMascot.transform.position = spawnPosition;
+        spawnPosition.y =
+            Random.Range(bottomSpawnY, topSpawnY);
+
+        guestMascot.transform.position =
+            spawnPosition;
 
         guestMascot.SetActive(true);
+    }
+
+    bool StartApproach(
+        MascotController guestController,
+        MascotController mainController
+    )
+    {
+        if (
+            guestController == null
+            || mainController == null
+        )
+        {
+            Debug.LogWarning(
+                "MascotControllerが見つかりません"
+            );
+
+            return false;
+        }
+
+        guestController.StartApproaching(
+            mainMascot.transform
+        );
+
+        mainController.StartApproaching(
+            guestMascot.transform
+        );
+
+        return true;
+    }
+
+    IEnumerator StartInteraction(
+        MascotController guestController,
+        MascotController mainController
+    )
+    {
+        yield return new WaitUntil(
+            () =>
+                guestController.currentState
+                    == MascotController.MascotState.InteractWithFriend
+                &&
+                mainController.currentState
+                    == MascotController.MascotState.InteractWithFriend
+        );
+
+        MascotController.FriendInteraction selectedInteraction =
+            (MascotController.FriendInteraction)
+            Random.Range(
+                0,
+                System.Enum.GetValues(
+                    typeof(
+                        MascotController.FriendInteraction
+                    )
+                ).Length
+            );
+
+        guestController.StartFriendInteraction(
+            selectedInteraction,
+            mainController
+        );
+
+        mainController.StartFriendInteraction(
+            selectedInteraction,
+            guestController
+        );
+
+        Debug.Log(
+            "交流を開始しました！ 種類: "
+            + selectedInteraction
+        );
+    }
+
+    IEnumerator ReturnGuestHome(
+        MascotController guestController,
+        MascotController mainController
+    )
+    {
+        yield return new WaitForSeconds(
+            stayDuration
+        );
+
+        mainController.EndFriendInteraction();
+        guestController.EndFriendInteraction();
+
+        UpdateScreenEdges();
+
+        Vector2 exitDirection;
+        float exitTargetX;
+
+        if (
+            guestMascot.transform.position.x
+            < mainCamera.transform.position.x
+        )
+        {
+            exitDirection = Vector2.left;
+
+            exitTargetX =
+                leftEdgeX
+                - guestHalfWidth
+                - outsideOffset;
+        }
+        else
+        {
+            exitDirection = Vector2.right;
+
+            exitTargetX =
+                rightEdgeX
+                + guestHalfWidth
+                + outsideOffset;
+        }
+
+        guestController.StartReturningHome(
+            exitDirection
+        );
+
+        if (exitDirection == Vector2.left)
+        {
+            yield return new WaitUntil(
+                () =>
+                    guestMascot.transform.position.x
+                    <= exitTargetX
+            );
+        }
+        else
+        {
+            yield return new WaitUntil(
+                () =>
+                    guestMascot.transform.position.x
+                    >= exitTargetX
+            );
+        }
+
+        guestMascot.SetActive(false);
+
+        Debug.Log("ゲストが帰りました！");
     }
 }

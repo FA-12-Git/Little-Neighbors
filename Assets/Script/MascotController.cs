@@ -35,6 +35,8 @@ public class MascotController : MonoBehaviour
     [SerializeField] private float leftLimit = -7f;
     [SerializeField] private float rightLimit = 7f;
     [SerializeField] private float walkSpeed = 2f;
+    [SerializeField] private float bottomLimit = -3f;
+    [SerializeField] private float topLimit = 3f;
 
     [Header("Interaction Settings")]
     [SerializeField] private float interactionMoveAmount = 0.15f;
@@ -48,6 +50,7 @@ public class MascotController : MonoBehaviour
     private float timeToNextAction = 2f;
 
     private Vector2 walkDirection;
+    private Vector2 walkTarget;
     private MascotController interactionPartner;
 
     void Start()
@@ -76,21 +79,10 @@ public class MascotController : MonoBehaviour
                 break;
 
             case MascotState.Walk:
-                Vector3 nextPosition =
-                    transform.position
-                    + (Vector3)(walkDirection * walkSpeed * Time.deltaTime);
-
-                if (nextPosition.x < leftLimit)
-                {
-                    walkDirection = Vector2.right;
-                }
-                else if (nextPosition.x > rightLimit)
-                {
-                    walkDirection = Vector2.left;
-                }
-
-                transform.Translate(
-                    walkDirection * walkSpeed * Time.deltaTime
+                transform.position = Vector2.MoveTowards(
+                    transform.position,
+                    walkTarget,
+                    walkSpeed * Time.deltaTime
                 );
                 break;
 
@@ -191,10 +183,13 @@ public class MascotController : MonoBehaviour
             {
                 currentState = MascotState.Walk;
 
-                float randomDir = Random.Range(0, 2) == 0 ? 1f : -1f;
-                walkDirection = new Vector2(randomDir, 0f);
+                walkTarget = new Vector2(
+                    Random.Range(leftLimit, rightLimit),
+                    Random.Range(bottomLimit, topLimit)
+                );
 
-                timeToNextAction = Random.Range(2f, 5f);
+                timeToNextAction =
+                    Random.Range(2f, 5f);
             }
         }
 
@@ -229,14 +224,13 @@ public class MascotController : MonoBehaviour
             return;
         }
 
-        if (approachTarget.position.x > transform.position.x)
-        {
-            walkDirection = Vector2.right;
-        }
-        else
-        {
-            walkDirection = Vector2.left;
-        }
+        Vector2 direction =
+            ((Vector2)approachTarget.position
+            - (Vector2)transform.position).normalized;
+
+        transform.Translate(
+            direction * walkSpeed * Time.deltaTime
+        );
 
         transform.Translate(
             walkDirection * walkSpeed * Time.deltaTime
